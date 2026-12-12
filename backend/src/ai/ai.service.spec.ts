@@ -33,8 +33,8 @@ describe('AIService retrieval mode', () => {
       }),
       searchChunksByDocument: jest.fn().mockResolvedValue([hit('The retention period is 30 days.')]),
       searchChunksByCompany: jest.fn().mockResolvedValue([hit('The retention period is 30 days.')]),
-      searchChunksByDocumentKeyword: jest.fn().mockResolvedValue([hit('The retention period is 30 days.', 0.5)]),
-      searchChunksByCompanyKeyword: jest.fn().mockResolvedValue([hit('The retention period is 30 days.', 0.5)]),
+      searchChunksByDocumentKeyword: jest.fn().mockResolvedValue([hit('The retention period is 30 days.', 1)]),
+      searchChunksByCompanyKeyword: jest.fn().mockResolvedValue([hit('The retention period is 30 days.', 1)]),
     };
     embeddings = new EmbeddingsService();
     const module = await Test.createTestingModule({
@@ -78,7 +78,7 @@ describe('AIService retrieval mode', () => {
       expect(store.searchChunksByCompany).not.toHaveBeenCalled();
       expect(store.searchChunksByCompanyKeyword).toHaveBeenCalled();
       expect(result.retrievalMode).toBe('keyword-degraded');
-      expect(result.sources[0].similarity).toBe(0.5);
+      expect(result.sources[0].similarity).toBe(1);
     });
 
     it('does not relax a threshold when retrieval comes back empty', async () => {
