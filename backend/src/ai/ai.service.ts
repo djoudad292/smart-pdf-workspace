@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { StoreService, StoreChunkHit } from '../common/store.service';
 import { embedLocally } from '../common/embeddings';
+import { traceGeneration } from '../observability/trace-context';
 import {
   EmbeddingsService,
   EmbeddingsUnavailableError,
@@ -216,13 +217,33 @@ export class AIService {
     return { results, mode };
   }
 
+  /**
+   * Keyword-mode relevance gate: a single matched term (e.g. "France" in a
+   * governing-law clause) must not pose as an answer. Require at least two
+   * distinct query terms matched (similarity is matched/terms, so
+   * similarity × termCount ≈ matched count). Single-term queries require
+   * an exact match. Vector results are already threshold-filtered in SQL.
+   */
+  private relevantOnly<T extends { similarity: number }>(
+    results: T[],
+    question: string,
+    mode: RetrievalMode,
+  ): T[] {
+    if (mode === 'vector') return results;
+    const termCount = this.extractTerms(question).length;
+    if (termCount <= 1) return results.filter((r) => r.similarity >= 0.99);
+    return results.filter((r) => r.similarity * termCount >= 1.99);
+  }
+
   // RAG Q&A over a single document
   async askDocument(companyId: string, documentId: string, question: string): Promise<AskResult> {
     const doc = await this.store.findDocumentById(documentId);
     if (!doc || doc.companyId !== companyId) {
       throw new Error('Document not found');
     }
-    const { results, mode } = await this.retrieveDocument(documentId, question, 5);
+    const retrieved = await this.retrieveDocument(documentId, question, 5);
+    const results = this.relevantOnly(retrieved.results, question, retrieved.mode);
+    const mode = retrieved.mode;
     const context = results
       .map((r) => r.chunkText)
       .join('\n\n')
@@ -255,7 +276,9 @@ export class AIService {
     question: string,
     publishedOnly = true,
   ): Promise<AskResult> {
-    const { results, mode } = await this.retrieveCompany(companyId, question, 6, publishedOnly);
+    const retrieved = await this.retrieveCompany(companyId, question, 6, publishedOnly);
+    const results = this.relevantOnly(retrieved.results, question, retrieved.mode);
+    const mode = retrieved.mode;
 
     if (!results.length) {
       return {
@@ -335,21 +358,29 @@ export class AIService {
     let lastMsg = '';
     for (const apiKey of keys) {
       const doFetch = async (): Promise<any> => {
-        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-            'HTTP-Referer': process.env.APP_URL || '',
-            'X-Title': 'Smart PDF Workspace',
-          },
-          body: JSON.stringify({
+        const res = await traceGeneration(
+          {
+            name: 'pdf-rag-answer',
             model: process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash',
-            messages,
-            max_tokens: 700,
-            temperature: 0.3,
-          }),
-        });
+            input: { messages, maxTokens: 700, temperature: 0.3 },
+          },
+          () =>
+            fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${apiKey}`,
+                'HTTP-Referer': process.env.APP_URL || '',
+                'X-Title': 'Smart PDF Workspace',
+              },
+              body: JSON.stringify({
+                model: process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash',
+                messages,
+                max_tokens: 700,
+                temperature: 0.3,
+              }),
+            }),
+        );
         if (!res.ok) {
           const errBody = await res.text();
           throw new Error(`OpenRouter HTTP ${res.status}: ${errBody.slice(0, 200)}`);
