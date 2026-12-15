@@ -11,7 +11,10 @@ export default function TryPage() {
       <div className="min-h-screen bg-stone-50 text-stone-900">
         <header className="sticky top-0 z-40 border-b border-stone-200 bg-stone-50/95 backdrop-blur">
           <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-            <span className="text-sm font-semibold tracking-tight">Smart PDF Workspace</span>
+            <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+              <img src="/logo.png" alt="" className="h-8 w-8 rounded-lg" />
+              Smart PDF Workspace
+            </span>
             <nav className="flex items-center gap-4 text-sm">
               <a href="/" className="text-stone-600 transition-colors hover:text-stone-900">
                 Home
