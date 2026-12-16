@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { apiFetch, clearTokens, setTokens, getStoredWorkspace, setStoredWorkspace, getApiUrl } from '@/lib/api'
 
@@ -11,6 +11,8 @@ interface AuthContextType {
   register: (name: string, email: string, password: string, companyName: string) => Promise<void>
   logout: () => Promise<void>
   isOwner: boolean
+  /** False until the stored workspace has been read on the client after mount. */
+  authReady: boolean
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -23,8 +25,23 @@ export function useAuth() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
-  const [user, setUser] = useState<any>(() => getStoredWorkspace()?.user || null)
-  const [workspace, setWorkspace] = useState<any>(() => getStoredWorkspace()?.company || null)
+  // Start logged-out on BOTH server and first client render. Reading
+  // localStorage in the useState initializer made a returning visitor's
+  // first client render diverge from the SSR HTML (pages that render
+  // user/workspace then fail hydration: React #418/#423 in production).
+  // The stored workspace is loaded in the mount effect below instead;
+  // consumers must treat `authReady === false` as "not known yet", not
+  // as "logged out" (see app/dashboard/page.tsx).
+  const [user, setUser] = useState<any>(null)
+  const [workspace, setWorkspace] = useState<any>(null)
+  const [authReady, setAuthReady] = useState(false)
+
+  useEffect(() => {
+    const stored = getStoredWorkspace()
+    if (stored?.user) setUser(stored.user)
+    if (stored?.company) setWorkspace(stored.company)
+    setAuthReady(true)
+  }, [])
 
   const applyWorkspace = useCallback((data: any) => {
     const next = { user: data.user, company: data.company }
@@ -75,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isOwner = !!user?.isOwner
 
   return (
-    <AuthContext.Provider value={{ user, workspace, login, register, logout, isOwner }}>
+    <AuthContext.Provider value={{ user, workspace, login, register, logout, isOwner, authReady }}>
       {children}
     </AuthContext.Provider>
   )

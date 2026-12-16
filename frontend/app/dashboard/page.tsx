@@ -33,7 +33,7 @@ export interface DocumentItem {
 }
 
 export default function DashboardPage() {
-  const { user, workspace, logout } = useAuth()
+  const { user, workspace, logout, authReady } = useAuth()
   const router = useRouter()
   const { addToast } = useToast()
   const [activeTab, setActiveTab] = useState<TabKey>('overview')
@@ -52,14 +52,18 @@ export default function DashboardPage() {
   }, [addToast])
 
   useEffect(() => {
+    // AuthProvider starts logged-out and loads the stored workspace after
+    // mount; until `authReady` a null user means "unknown", not "logged
+    // out", so never redirect (or fetch) before that first client load.
+    if (!authReady) return
     if (!user) {
       router.replace('/login')
       return
     }
     loadDocuments()
-  }, [user, router, loadDocuments])
+  }, [authReady, user, router, loadDocuments])
 
-  if (!user) return null
+  if (!authReady || !user) return null
 
   return (
     <div className="flex min-h-screen bg-background">
