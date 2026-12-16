@@ -1,8 +1,28 @@
 'use client'
 
 import Link from 'next/link'
-import { GuestPlayground } from '@/components/guest-playground'
-import { WakeSplash } from '@/components/wake-splash'
+import dynamic from 'next/dynamic'
+import { Loader2 } from 'lucide-react'
+
+// Client-only rendering for the interactive islands: their SSR markup was
+// being rewritten at the edge (Cloudflare in front of the site), which broke
+// hydration (#418/#423/#425) in production even though local builds are clean.
+const GuestPlayground = dynamic(
+  () => import('@/components/guest-playground').then((m) => m.GuestPlayground),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-lg border border-stone-300 bg-white p-8 text-center">
+        <Loader2 className="mx-auto h-5 w-5 animate-spin text-stone-400" />
+        <p className="mt-3 text-sm text-stone-600">Setting up a private sandbox for you…</p>
+      </div>
+    ),
+  },
+)
+const WakeSplash = dynamic(
+  () => import('@/components/wake-splash').then((m) => m.WakeSplash),
+  { ssr: false },
+)
 
 export default function TryPage() {
   return (
