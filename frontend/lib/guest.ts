@@ -41,10 +41,19 @@ export class GuestSessionExpiredError extends Error {}
  * HTTP error responses (4xx/5xx) are still handled by parse().
  */
 async function safeFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  // Bounded wait: a cold-starting backend must surface the friendly error
+  // (and the sandbox UI's retry state) instead of hanging forever.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 30000)
+  const signal = init.signal
+    ? AbortSignal.any([init.signal as AbortSignal, controller.signal])
+    : controller.signal
   try {
-    return await fetch(input, init)
+    return await fetch(input, { ...init, signal })
   } catch {
     throw new Error('The demo API is waking up — try again in a few seconds.')
+  } finally {
+    clearTimeout(timer)
   }
 }
 

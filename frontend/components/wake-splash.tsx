@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { getApiUrl } from '@/lib/api'
 
-const RELOAD_AFTER_MS = 10000
 const DISMISSED_KEY = 'pdf-try-splash-dismissed'
 
 /**
@@ -21,6 +20,7 @@ export function WakeSplash() {
   const [dismissed, setDismissed] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [showEnterAnyway, setShowEnterAnyway] = useState(false)
+  const [mounted, setMounted] = useState(false)
 
   const mountedAtRef = useRef<number>(0)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -67,12 +67,13 @@ export function WakeSplash() {
     }
 
     mountedAtRef.current = Date.now()
+    setMounted(true)
     prevOverflowRef.current = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
-    reloadTimerRef.current = setTimeout(() => {
-      window.location.reload()
-    }, RELOAD_AFTER_MS)
+    // No auto-reload: polling below already retries the health check, and a
+    // full-page reload used to reset in-flight client state (e.g. the guest
+    // sandbox setup on /try) whenever the backend cold-started slowly.
 
     intervalRef.current = setInterval(() => {
       const secs = Math.floor((Date.now() - mountedAtRef.current) / 1000)
@@ -156,6 +157,7 @@ export function WakeSplash() {
 
   return (
     <div
+      suppressHydrationWarning
       className={
         'fixed inset-0 z-50 flex flex-col items-center justify-center ' +
         'bg-stone-50 text-stone-900 ' +
@@ -166,8 +168,8 @@ export function WakeSplash() {
       <div className="flex flex-col items-center gap-4">
         <span className="text-xl font-semibold tracking-tight">Smart PDF Workspace</span>
         <Loader2 className="h-5 w-5 animate-spin text-red-700" />
-        <p className="text-sm text-stone-600">{statusText}</p>
-        <span className="text-xs text-stone-500 tabular-nums">{elapsed}s</span>
+        <p className="text-sm text-stone-600" suppressHydrationWarning>{statusText}</p>
+        <span className="text-xs text-stone-500 tabular-nums" suppressHydrationWarning>{mounted ? `${elapsed}s` : ''}</span>
         {showEnterAnyway && (
           <button
             onClick={handleUserDismiss}

@@ -239,7 +239,7 @@ export default function LandingPage() {
 
       <footer className="border-t border-stone-200 bg-white px-4 py-5">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 text-xs text-stone-500">
-          <p>&copy; {new Date().getFullYear()} Smart PDF Workspace</p>
+          <p>&copy; 2026 Smart PDF Workspace</p>
           <p>
             Built by Djaouad Frih &middot; Want this for your business?{' '}
             <a
